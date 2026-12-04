@@ -1,11 +1,28 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { loginUser, type SessionUser } from "../lib/auth.ts";
+import { loginAdmin, type SessionUser } from "../lib/auth.ts";
+
+type HomeProps = {
+  onEnter: () => void;
+};
+
+export function HomeScreen({ onEnter }: HomeProps) {
+  return (
+    <AuthLayout lead="Откройте список разделов.">
+      <div className="form">
+        <button type="button" className="primary" onClick={onEnter}>
+          Вход
+        </button>
+      </div>
+    </AuthLayout>
+  );
+}
 
 type LoginProps = {
   onLoggedIn: (user: SessionUser) => void;
+  onCancel: () => void;
 };
 
-export function LoginScreen({ onLoggedIn }: LoginProps) {
+export function LoginScreen({ onLoggedIn, onCancel }: LoginProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -15,7 +32,7 @@ export function LoginScreen({ onLoggedIn }: LoginProps) {
     event.preventDefault();
     setError("");
     setPending(true);
-    const result = await loginUser({ email, password });
+    const result = await loginAdmin({ email, password });
     setPending(false);
     if (!result.ok) {
       setError(result.message);
@@ -25,7 +42,10 @@ export function LoginScreen({ onLoggedIn }: LoginProps) {
   }
 
   return (
-    <AuthLayout title="Вход" lead="Войдите, чтобы открыть портал">
+    <AuthLayout
+      title="Вход администратора"
+      lead="Портал открыт без входа. Авторизация нужна только администратору."
+    >
       <form className="form" onSubmit={onSubmit} data-testid="login-form">
         <label>
           Почта
@@ -61,6 +81,9 @@ export function LoginScreen({ onLoggedIn }: LoginProps) {
         <button type="submit" className="primary" disabled={pending}>
           {pending ? "Вход…" : "Войти"}
         </button>
+        <button type="button" className="text-button" onClick={onCancel}>
+          Продолжить без входа
+        </button>
       </form>
     </AuthLayout>
   );
@@ -71,7 +94,7 @@ function AuthLayout({
   lead,
   children,
 }: {
-  title: string;
+  title?: string;
   lead: string;
   children: ReactNode;
 }) {
@@ -90,7 +113,7 @@ function AuthLayout({
         <p>{lead}</p>
       </section>
       <section className="card">
-        <h2>{title}</h2>
+        {title ? <h2>{title}</h2> : null}
         {children}
       </section>
     </main>

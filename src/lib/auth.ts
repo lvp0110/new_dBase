@@ -21,6 +21,14 @@ export type SessionUser = {
 type AuthFailure = { ok: false; message: string };
 type LoginResult = { ok: true; user: SessionUser } | AuthFailure;
 
+export const GUEST_USER: SessionUser = {
+  id: "guest",
+  name: "Гость",
+  email: "",
+  roleId: null,
+  roleLabel: "Пользователь",
+};
+
 const ROLE_BY_NAME: Record<string, RoleId> = {
   admin: "admin",
   administrator: "admin",
@@ -169,6 +177,25 @@ async function refreshSession(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function fetchAdminSession(): Promise<SessionUser | null> {
+  const user = await fetchSession();
+  if (!user) return null;
+  if (user.roleId === "admin") return user;
+  await logoutUser();
+  return null;
+}
+
+export async function loginAdmin(input: {
+  email: string;
+  password: string;
+}): Promise<LoginResult> {
+  const result = await loginUser(input);
+  if (!result.ok) return result;
+  if (result.user.roleId === "admin") return result;
+  await logoutUser();
+  return { ok: false, message: "Вход доступен только администратору." };
 }
 
 export async function fetchSession(): Promise<SessionUser | null> {

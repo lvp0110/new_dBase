@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { logoutUser, type SessionUser } from "../lib/auth.ts";
+import { imageExtension, type LogoExtension } from "../lib/logo.ts";
 import { AppLogo, BackLogo } from "../components/AppLogo.tsx";
 import {
   addApp,
   appsVisibleTo,
-  getRole,
   listApps,
-  removeApp,
+  removeAppFromProject,
   resetAppUrl,
   setAppAccess,
-  updateAppUrl,
+  saveAppInProject,
   type AppAccessKey,
   type StoredApp,
 } from "../lib/storage.ts";
 
 type PortalProps = {
   user: SessionUser;
+  onLogin: () => void;
   onLogout: () => void;
 };
 
@@ -77,17 +78,19 @@ function LogoutIcon() {
 
 function PortalHeader({
   user,
-  roleTitle,
   addressesActive = false,
   onOpenAddresses,
+  onLogin,
   onLogout,
 }: {
   user: SessionUser;
-  roleTitle: string;
   addressesActive?: boolean;
   onOpenAddresses: () => void;
+  onLogin: () => void;
   onLogout: () => void;
 }) {
+  const isAdmin = user.roleId === "admin";
+
   return (
     <header className="topbar">
       <div className="topbar-start">
@@ -99,23 +102,17 @@ function PortalHeader({
         <div>
           <p className="eyebrow">Портал приложений</p>
           <p className="who">
-            <span className="who-text">
-              {user.name}{" "}
-              <span className="who-email">
-                {roleTitle} · {user.email}
-              </span>
-            </span>
             <img
               className="who-logo"
               src={`${import.meta.env.BASE_URL}person_logo.png`}
-              alt={user.name}
+              alt={isAdmin ? user.name : "Гость"}
             />
           </p>
         </div>
       </div>
       <div className="topbar-end">
         <nav className="top-actions">
-          {user.roleId === "admin" ? (
+          {isAdmin ? (
             <button
               type="button"
               className={addressesActive ? "ghost is-active" : "ghost"}
@@ -126,10 +123,25 @@ function PortalHeader({
               <AddressesIcon />
             </button>
           ) : null}
-          <button type="button" className="ghost" aria-label="Выйти" onClick={onLogout}>
-            <span className="ghost-label">Выйти</span>
-            <LogoutIcon />
-          </button>
+          {isAdmin ? (
+            <button type="button" className="ghost" aria-label="Выйти" onClick={onLogout}>
+              <span className="ghost-label">Выйти</span>
+              <LogoutIcon />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="ghost admin-entry"
+              aria-label="Вход администратора"
+              onClick={onLogin}
+            >
+              <img
+                className="admin-logo"
+                src={`${import.meta.env.BASE_URL}person_logo.png`}
+                alt=""
+              />
+            </button>
+          )}
         </nav>
       </div>
     </header>
@@ -153,10 +165,9 @@ function useCompactLayout() {
   return compact;
 }
 
-export function PortalScreen({ user, onLogout }: PortalProps) {
+export function PortalScreen({ user, onLogin, onLogout }: PortalProps) {
   const [view, setView] = useState<"sections" | "apps" | "urls">("sections");
   const [, setRevision] = useState(0);
-  const role = user.roleId ? getRole(user.roleId) : undefined;
   const apps = appsVisibleTo(user.roleId);
   const [selectedId, setSelectedId] = useState(apps[0]?.id ?? "");
   const [openedIds, setOpenedIds] = useState<string[]>([]);
@@ -211,9 +222,9 @@ export function PortalScreen({ user, onLogout }: PortalProps) {
     <div className={view === "sections" ? "shell sections-shell" : "shell"}>
       <PortalHeader
         user={user}
-        roleTitle={role?.title ?? user.roleLabel}
         addressesActive={view === "urls"}
         onOpenAddresses={openAddresses}
+        onLogin={onLogin}
         onLogout={logout}
       />
       {view === "sections" ? (
@@ -231,12 +242,12 @@ export function PortalScreen({ user, onLogout }: PortalProps) {
                 <button
                   type="button"
                   className="app-link"
-                  aria-label="Назад"
+                  aria-label="К списку приложений"
                   onClick={() => setView("sections")}
                 >
                   <BackLogo />
                   <span className="app-tip" aria-hidden="true">
-                    Назад
+                    К списку приложений
                   </span>
                 </button>
                 <hr className="sidebar-rule" />
@@ -258,7 +269,7 @@ export function PortalScreen({ user, onLogout }: PortalProps) {
                       aria-label={app.title}
                       onClick={() => openApp(app.id)}
                     >
-                      <AppLogo id={app.id} />
+                      <AppLogo id={app.id} logo={app.logo} />
                       {compactIcons ? null : (
                         <span className="app-tip" aria-hidden="true">
                           {app.title}
@@ -435,7 +446,7 @@ function CompactIconBoard({
           aria-label={app.title}
           onClick={() => onOpen(app.id)}
         >
-          <AppLogo id={app.id} />
+          <AppLogo id={app.id} logo={app.logo} />
         </button>
       ))}
     </div>
@@ -477,6 +488,9 @@ function SectionBoard({
           onClick={() => onOpen(app.id)}
         >
           <span className="deck-item">
+            <span className="deck-logo">
+              <AppLogo id={app.id} logo={app.logo} />
+            </span>
             <h2>{app.title}</h2>
           </span>
         </button>
@@ -494,43 +508,11 @@ function SectionBoard({
   );
 }
 
-function OpenSeparateIcon() {
-  return (
-    <svg
-      className="open-separate-icon"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d="M9.1 20.4H7.2A3.4 3.4 0 0 1 3.8 17V7.2A3.4 3.4 0 0 1 7.2 3.8h9.6A3.4 3.4 0 0 1 20.2 7.2V12"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.35"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M14.5 12.7H9.2m0 0 2.4-2.4M9.2 12.7l2.4 2.4M14.5 12.7 20.4 18.6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.35"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function AppFrame({ app }: { app: StoredApp }) {
   return (
     <>
       <div className="stage-head">
         <h2>{app.title}</h2>
-        <a href={app.url} target="_blank" rel="noreferrer" aria-label="Открыть отдельно">
-          <span className="open-separate-label">Открыть отдельно</span>
-          <OpenSeparateIcon />
-        </a>
       </div>
       <iframe
         key={app.url}
@@ -547,6 +529,10 @@ function UrlEditor({ onChanged }: { onChanged: () => void }) {
   const [drafts, setDrafts] = useState<Record<string, string>>(() =>
     Object.fromEntries(apps.map((app) => [app.id, app.url])),
   );
+  const [titles, setTitles] = useState<Record<string, string>>(() =>
+    Object.fromEntries(apps.map((app) => [app.id, app.title])),
+  );
+  const [logos, setLogos] = useState<Record<string, PendingLogo>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
@@ -557,6 +543,7 @@ function UrlEditor({ onChanged }: { onChanged: () => void }) {
     const next = listApps();
     setApps(next);
     setDrafts(Object.fromEntries(next.map((app) => [app.id, app.url])));
+    setTitles(Object.fromEntries(next.map((app) => [app.id, app.title])));
     onChanged();
   }
 
@@ -578,9 +565,10 @@ function UrlEditor({ onChanged }: { onChanged: () => void }) {
     <main className="urls">
       <h1>Адреса приложений</h1>
       <p className="hint">
-        Адреса iframe хранятся в этом браузере. Сброс возвращает значение из{" "}
-        <code>src/config/catalog.ts</code>. Администратор видит все пункты.
-        Остальным доступ открывается галочками ниже.
+        Сохранение записывает название, адрес и логотип в{" "}
+        <code>src/config/catalog.ts</code> и <code>public/app-logos</code>.
+        Сброс возвращает название и адрес из каталога. Администратор видит все
+        пункты. Остальным доступ открывается галочками ниже.
       </p>
       <div className="url-create">
         <div className="url-create-head">
@@ -632,17 +620,22 @@ function UrlEditor({ onChanged }: { onChanged: () => void }) {
       <ul className="url-list">
         {apps.map((app) => (
           <li key={app.id}>
-            <div>
-              <h2>{app.title}</h2>
-              <p className="hint">
-                {app.custom
-                  ? "Добавлено вручную"
-                  : `${app.folder}${app.urlKnown ? " · адрес из проекта" : " · адрес по умолчанию"}`}
-              </p>
-            </div>
+            <input
+              className="url-title"
+              aria-label="Название"
+              value={titles[app.id] ?? app.title}
+              onChange={(event) =>
+                setTitles((current) => ({
+                  ...current,
+                  [app.id]: event.target.value,
+                }))
+              }
+            />
             <label>
               Адрес iframe
               <input
+                inputMode="url"
+                placeholder="http://"
                 value={drafts[app.id] ?? app.url}
                 onChange={(event) =>
                   setDrafts((current) => ({
@@ -651,6 +644,44 @@ function UrlEditor({ onChanged }: { onChanged: () => void }) {
                   }))
                 }
               />
+            </label>
+            <label className="logo-field">
+              Логотип
+              <span className="logo-field-row">
+                {logos[app.id]?.preview || app.logo ? (
+                  <img
+                    className="logo-preview"
+                    src={
+                      logos[app.id]?.preview ??
+                      `${import.meta.env.BASE_URL}${app.logo}`
+                    }
+                    alt=""
+                  />
+                ) : null}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                  aria-label={`Логотип ${app.title}`}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    void readLogoFile(file).then((result) => {
+                      if (!result.ok) {
+                        setErrors((current) => ({
+                          ...current,
+                          [app.id]: result.message,
+                        }));
+                        return;
+                      }
+                      setLogos((current) => ({
+                        ...current,
+                        [app.id]: result.logo,
+                      }));
+                      setErrors((current) => ({ ...current, [app.id]: "" }));
+                    });
+                  }}
+                />
+              </span>
             </label>
             <fieldset className="access">
               <legend>Кто видит, кроме администратора</legend>
@@ -691,16 +722,32 @@ function UrlEditor({ onChanged }: { onChanged: () => void }) {
                 type="button"
                 className="primary"
                 onClick={() => {
-                  const result = updateAppUrl(app.id, drafts[app.id] ?? "");
-                  if (!result.ok) {
-                    setErrors((current) => ({
-                      ...current,
-                      [app.id]: result.message,
-                    }));
-                    return;
-                  }
-                  setErrors((current) => ({ ...current, [app.id]: "" }));
-                  refresh();
+                  void (async () => {
+                    const result = await saveAppInProject(app.id, {
+                      title: titles[app.id] ?? app.title,
+                      url: drafts[app.id] ?? app.url,
+                      logo: logos[app.id]
+                        ? {
+                            data: logos[app.id].data,
+                            extension: logos[app.id].extension,
+                          }
+                        : undefined,
+                    });
+                    if (!result.ok) {
+                      setErrors((current) => ({
+                        ...current,
+                        [app.id]: result.message,
+                      }));
+                      return;
+                    }
+                    setLogos((current) => {
+                      const next = { ...current };
+                      delete next[app.id];
+                      return next;
+                    });
+                    setErrors((current) => ({ ...current, [app.id]: "" }));
+                    refresh();
+                  })();
                 }}
               >
                 Сохранить
@@ -710,6 +757,11 @@ function UrlEditor({ onChanged }: { onChanged: () => void }) {
                 className="ghost"
                 onClick={() => {
                   resetAppUrl(app.id);
+                  setLogos((current) => {
+                    const next = { ...current };
+                    delete next[app.id];
+                    return next;
+                  });
                   setErrors((current) => ({ ...current, [app.id]: "" }));
                   refresh();
                 }}
@@ -721,9 +773,18 @@ function UrlEditor({ onChanged }: { onChanged: () => void }) {
                   type="button"
                   className="ghost"
                   onClick={() => {
-                    removeApp(app.id);
-                    setErrors((current) => ({ ...current, [app.id]: "" }));
-                    refresh();
+                    void (async () => {
+                      const result = await removeAppFromProject(app.id);
+                      if (!result.ok) {
+                        setErrors((current) => ({
+                          ...current,
+                          [app.id]: result.message,
+                        }));
+                        return;
+                      }
+                      setErrors((current) => ({ ...current, [app.id]: "" }));
+                      refresh();
+                    })();
                   }}
                 >
                   Удалить
@@ -735,4 +796,41 @@ function UrlEditor({ onChanged }: { onChanged: () => void }) {
       </ul>
     </main>
   );
+}
+
+type PendingLogo = {
+  data: string;
+  extension: LogoExtension;
+  preview: string;
+};
+
+async function readLogoFile(
+  file: File,
+): Promise<{ ok: true; logo: PendingLogo } | { ok: false; message: string }> {
+  if (file.size > 1_500_000) {
+    return { ok: false, message: "Логотип должен быть меньше 1,5 МБ." };
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const extension = imageExtension(bytes);
+  if (!extension) {
+    return {
+      ok: false,
+      message: "Нужен логотип в формате PNG, JPEG, WEBP, GIF или SVG.",
+    };
+  }
+  const data = bytesToBase64(bytes);
+  const mime = extension === "svg" ? "svg+xml" : extension === "jpg" ? "jpeg" : extension;
+  return {
+    ok: true,
+    logo: { data, extension, preview: `data:image/${mime};base64,${data}` },
+  };
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const step = 0x8000;
+  for (let index = 0; index < bytes.length; index += step) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + step));
+  }
+  return btoa(binary);
 }

@@ -1,35 +1,51 @@
 import { useEffect, useState } from "react";
-import { fetchSession, type SessionUser } from "./lib/auth.ts";
-import { LoginScreen } from "./screens/AuthScreens.tsx";
+import { fetchAdminSession, GUEST_USER, type SessionUser } from "./lib/auth.ts";
+import { HomeScreen, LoginScreen } from "./screens/AuthScreens.tsx";
 import { PortalScreen } from "./screens/PortalScreen.tsx";
 
 export default function App() {
-  const [user, setUser] = useState<SessionUser | null>(null);
-  const [ready, setReady] = useState(false);
+  const [user, setUser] = useState<SessionUser>(GUEST_USER);
+  const [screen, setScreen] = useState<"home" | "portal">("home");
+  const [authOpen, setAuthOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    fetchSession().then((next) => {
-      if (cancelled) return;
+    fetchAdminSession().then((next) => {
+      if (cancelled || !next) return;
       setUser(next);
-      setReady(true);
+      setAuthOpen(false);
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  if (!ready) {
+  if (authOpen && user.roleId !== "admin") {
     return (
-      <main className="auth">
-        <p>Проверка входа…</p>
-      </main>
+      <LoginScreen
+        onLoggedIn={(next) => {
+          setUser(next);
+          setAuthOpen(false);
+          setScreen("portal");
+        }}
+        onCancel={() => setAuthOpen(false)}
+      />
     );
   }
 
-  if (!user) {
-    return <LoginScreen onLoggedIn={setUser} />;
+  if (screen === "home") {
+    return <HomeScreen onEnter={() => setScreen("portal")} />;
   }
 
-  return <PortalScreen user={user} onLogout={() => setUser(null)} />;
+  return (
+    <PortalScreen
+      key={user.id}
+      user={user}
+      onLogin={() => setAuthOpen(true)}
+      onLogout={() => {
+        setUser(GUEST_USER);
+        setScreen("home");
+      }}
+    />
+  );
 }

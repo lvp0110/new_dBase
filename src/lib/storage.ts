@@ -1,3 +1,4 @@
+import { logoProjectPath, type LogoExtension } from "./logo.ts";
 import {
   SEED_APPS,
   SEED_ROLES,
@@ -27,6 +28,8 @@ export type StoredApp = {
   url: string;
   defaultUrl: string;
   urlKnown: boolean;
+  /** Project path under public/, for example app-logos/sound-calc.svg. */
+  logo?: string;
   /** Created from the admin address page. Kept across catalog syncs. */
   custom?: boolean;
   /** Who can open the app besides the administrator. */
@@ -67,6 +70,7 @@ function seedDatabase(): Database {
       url: app.url,
       defaultUrl: app.url,
       urlKnown: app.urlKnown,
+      logo: app.logo,
     })),
     catalogUrlEpoch: CATALOG_URL_EPOCH,
   };
@@ -114,6 +118,7 @@ function syncCatalog(database: Database): boolean {
         url: seed.url,
         defaultUrl: seed.url,
         urlKnown: seed.urlKnown,
+        logo: seed.logo,
       });
       changed = true;
       continue;
@@ -129,13 +134,18 @@ function syncCatalog(database: Database): boolean {
         stored.urlKnown = seed.urlKnown;
         changed = true;
       }
-      continue;
+    } else {
+      const untouched = stored.url === stored.defaultUrl;
+      if (stored.defaultUrl !== seed.url || stored.urlKnown !== seed.urlKnown) {
+        stored.defaultUrl = seed.url;
+        stored.urlKnown = seed.urlKnown;
+        if (untouched) stored.url = seed.url;
+        changed = true;
+      }
     }
-    const untouched = stored.url === stored.defaultUrl;
-    if (stored.defaultUrl !== seed.url || stored.urlKnown !== seed.urlKnown) {
-      stored.defaultUrl = seed.url;
-      stored.urlKnown = seed.urlKnown;
-      if (untouched) stored.url = seed.url;
+    if ((stored.logo ?? "") !== (seed.logo ?? "")) {
+      if (seed.logo) stored.logo = seed.logo;
+      else delete stored.logo;
       changed = true;
     }
   }
@@ -320,24 +330,127 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-export function updateAppUrl(
+export function updateApp(
   appId: string,
-  url: string,
+  input: { title: string; url: string; logo?: string },
 ): { ok: true } | AuthFailure {
-  const next = url.trim();
-  if (!isHttpUrl(next)) {
+  const title = input.title.trim();
+  const url = input.url.trim();
+  if (!title) return { ok: false, message: "Введите название." };
+  const database = readDatabase();
+  const app = database.apps.find((item) => item.id === appId);
+  if (!app) return { ok: false, message: "Приложение не найдено." };
+  if (url !== app.url && !isHttpUrl(url)) {
     return {
       ok: false,
       message: "Введите адрес, который начинается с http:// или https://.",
     };
   }
+  let changed = false;
+  if (app.title !== title) {
+    app.title = title;
+    changed = true;
+  }
+  if (app.url !== url) {
+    app.url = url;
+    app.defaultUrl = url;
+    app.urlKnown = true;
+    changed = true;
+  }
+  if (input.logo && app.logo !== input.logo) {
+    app.logo = input.logo;
+    changed = true;
+  }
+  if (changed) writeDatabase(database);
+  return { ok: true };
+}
+
+export async function saveAppInProject(
+  appId: string,
+  input: {
+    title: string;
+    url: string;
+    logo?: { data: string; extension: LogoExtension };
+  },
+): Promise<{ ok: true } | AuthFailure> {
   const database = readDatabase();
   const app = database.apps.find((item) => item.id === appId);
   if (!app) return { ok: false, message: "Приложение не найдено." };
-  if (app.url === next) return { ok: true };
-  app.url = next;
+  const previous = {
+    title: app.title,
+    url: app.url,
+    defaultUrl: app.defaultUrl,
+    urlKnown: app.urlKnown,
+    logo: app.logo,
+  };
+  const logo = input.logo ? logoProjectPath(appId, input.logo.extension) : undefined;
+  const saved = updateApp(appId, {
+    title: input.title,
+    url: input.url,
+    logo,
+  });
+  if (!saved.ok) return saved;
+  try {
+    const response = await fetch("/__portal/catalog", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        id: appId,
+        title: input.title.trim(),
+        url: input.url.trim(),
+        logo: input.logo,
+      }),
+    });
+    if (!response.ok) {
+      restoreApp(appId, previous);
+      const message = await projectError(response);
+      return { ok: false, message };
+    }
+    return { ok: true };
+  } catch {
+    restoreApp(appId, previous);
+    return { ok: false, message: "Не удалось записать изменения в проект." };
+  }
+}
+
+function restoreApp(
+  appId: string,
+  previous: {
+    title: string;
+    url: string;
+    defaultUrl: string;
+    urlKnown: boolean;
+    logo?: string;
+  },
+): void {
+  const database = readDatabase();
+  const app = database.apps.find((item) => item.id === appId);
+  if (!app) return;
+  app.title = previous.title;
+  app.url = previous.url;
+  app.defaultUrl = previous.defaultUrl;
+  app.urlKnown = previous.urlKnown;
+  if (previous.logo) app.logo = previous.logo;
+  else delete app.logo;
   writeDatabase(database);
-  return { ok: true };
+}
+
+async function projectError(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    if (
+      body != null &&
+      typeof body === "object" &&
+      "message" in body &&
+      typeof body.message === "string" &&
+      body.message.trim()
+    ) {
+      return body.message;
+    }
+  } catch {
+    // The response had no JSON message.
+  }
+  return "Не удалось записать изменения в проект.";
 }
 
 export function resetAppUrl(appId: string): void {
@@ -346,9 +459,11 @@ export function resetAppUrl(appId: string): void {
   if (!app) return;
   const seed = SEED_APPS.find((item) => item.id === appId);
   const next = seed?.url ?? app.defaultUrl;
-  if (app.url === next && app.defaultUrl === next) return;
+  const title = seed?.title ?? app.title;
+  if (app.url === next && app.defaultUrl === next && app.title === title) return;
   app.url = next;
   app.defaultUrl = next;
+  app.title = title;
   writeDatabase(database);
 }
 
@@ -382,6 +497,40 @@ export function addApp(input: {
   if (admin && !admin.appIds.includes(app.id)) admin.appIds.push(app.id);
   writeDatabase(database);
   return { ok: true };
+}
+
+export async function removeAppFromProject(
+  appId: string,
+): Promise<{ ok: true } | AuthFailure> {
+  const database = readDatabase();
+  const app = database.apps.find((item) => item.id === appId);
+  if (!app?.custom) return { ok: false, message: "Это приложение нельзя удалить." };
+  const copy = { ...app, access: app.access ? { ...app.access } : undefined };
+  removeApp(appId);
+  try {
+    const response = await fetch("/__portal/catalog", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: appId }),
+    });
+    if (!response.ok) {
+      restoreRemovedApp(copy);
+      return { ok: false, message: "Не удалось удалить приложение из проекта." };
+    }
+    return { ok: true };
+  } catch {
+    restoreRemovedApp(copy);
+    return { ok: false, message: "Не удалось удалить приложение из проекта." };
+  }
+}
+
+function restoreRemovedApp(app: StoredApp): void {
+  const database = readDatabase();
+  if (database.apps.some((item) => item.id === app.id)) return;
+  database.apps.push(app);
+  const admin = database.roles.find((role) => role.id === "admin");
+  if (admin && !admin.appIds.includes(app.id)) admin.appIds.push(app.id);
+  writeDatabase(database);
 }
 
 export function removeApp(appId: string): void {

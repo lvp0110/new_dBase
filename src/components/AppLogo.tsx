@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 type AppLogoProps = {
   id: string;
+  logo?: string;
 };
 
 const tile = {
@@ -30,79 +31,55 @@ function LogoFrame({ children }: { children: ReactNode }) {
 
 export function BackLogo() {
   return (
-    <LogoFrame>
+    <svg viewBox="0 0 100 100" aria-hidden="true">
       <path
-        d="M30 14 18 24l12 10"
+        d="M64 22 32 50 64 78"
         fill="none"
-        stroke={tile.draw}
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        stroke="#356873"
+        strokeWidth="3.54"
+        strokeLinecap="butt"
+        strokeLinejoin="miter"
+        strokeMiterlimit={8}
+        opacity="0.8"
       />
-    </LogoFrame>
+    </svg>
   );
 }
 
-export function AppLogo({ id }: AppLogoProps) {
+export function AppLogo({ id, logo }: AppLogoProps) {
+  if (logo) {
+    return (
+      <img
+        src={`${import.meta.env.BASE_URL}${logo.replace(/^\//, "")}`}
+        alt=""
+      />
+    );
+  }
   switch (id) {
     case "sound-calc":
-      return (
-        <LogoFrame>
-          <path
-            d="M13 11v26"
-            fill="none"
-            stroke={tile.draw}
-            strokeWidth="3.2"
-            strokeLinecap="round"
-          />
-          <path
-            d="M20 19c4 2.4 4 7.6 0 10"
-            fill="none"
-            stroke={tile.draw}
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-          <path
-            d="M26 14.5c7 3.8 7 15.2 0 19"
-            fill="none"
-            stroke={tile.draw}
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-          <path
-            d="M32 11c9 5 9 21 0 26"
-            fill="none"
-            stroke={tile.draw}
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-        </LogoFrame>
-      );
+      return null;
     case "acoustic-calc":
       return (
-        <LogoFrame>
-          <path
-            d="M13 34V17.5c0-2.2 1.8-4 4-4h14c2.2 0 4 1.8 4 4V34"
-            fill="none"
-            stroke={tile.draw}
-            strokeWidth="2.2"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M17 18.5h3.2M22.4 18.5h3.2M27.8 18.5h3.2"
-            fill="none"
-            stroke={tile.draw}
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-          <path
-            d="M17 29.5c3.6-4.4 10.4-4.4 14 0"
-            fill="none"
-            stroke={tile.draw}
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-        </LogoFrame>
+        <svg className="brands-header__icon" viewBox="0 0 100 100" aria-hidden="true">
+          <g fill="currentColor">
+            <rect x="7.13" y="15.88" width="3.54" height="66.26" rx="1.77" />
+            <rect x="12.91" y="42.47" width="2.53" height="13.08" rx="1.26" />
+            <rect x="18.3" y="35.77" width="2.53" height="26.48" rx="1.26" />
+            <rect x="23.57" y="29.18" width="2.53" height="39.67" rx="1.26" />
+            <rect x="28.96" y="37.09" width="2.42" height="23.85" rx="1.21" />
+            <rect x="34.23" y="42.47" width="2.53" height="13.08" rx="1.26" />
+            <rect x="39.51" y="45.11" width="2.64" height="7.8" rx="1.32" />
+            <rect x="44.89" y="41.15" width="2.53" height="15.71" rx="1.26" />
+            <rect x="50.27" y="34.45" width="2.42" height="29.12" rx="1.21" />
+            <rect x="55.55" y="25.16" width="2.42" height="47.69" rx="1.21" />
+            <rect x="60.82" y="15.88" width="2.53" height="66.26" rx="1.26" />
+            <rect x="66.21" y="27.8" width="2.42" height="42.42" rx="1.21" />
+            <rect x="71.48" y="37.09" width="2.53" height="23.85" rx="1.26" />
+            <rect x="76.76" y="43.79" width="2.53" height="10.44" rx="1.26" />
+            <rect x="82.14" y="39.78" width="2.42" height="18.46" rx="1.21" />
+            <rect x="86.91" y="15.88" width="3.54" height="66.26" rx="1.77" />
+          </g>
+        </svg>
       );
     case "vibro-compare":
       return (
