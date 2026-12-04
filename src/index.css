@@ -782,7 +782,9 @@ button.deck-section:focus-visible {
   display: flex;
   align-items: center;
   gap: 18px;
+  width: 100%;
   min-width: 0;
+  max-height: 100%;
   min-height: 0;
 }
 
@@ -801,12 +803,16 @@ button.deck-section:focus-visible {
 }
 
 .deck-item h2 {
+  flex: 1 1 0;
+  min-width: 0;
   color: #fff;
   font-size: clamp(1.45rem, 2.6vw, 2.15rem);
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
 }
 
 .deck-note {

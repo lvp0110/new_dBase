@@ -453,6 +453,52 @@ function CompactIconBoard({
   );
 }
 
+const DECK_TITLE_MIN_PX = 12;
+
+function fitDeckTitle(section: HTMLElement, heading: HTMLElement) {
+  if (section.clientWidth < 8 || section.clientHeight < 8) return;
+  heading.style.fontSize = "";
+  const max = Number.parseFloat(getComputedStyle(heading).fontSize);
+  if (!Number.isFinite(max) || max <= DECK_TITLE_MIN_PX) return;
+  if (deckTitleFits(section, heading)) return;
+
+  let low = DECK_TITLE_MIN_PX;
+  let high = max;
+  let best = DECK_TITLE_MIN_PX;
+  for (let step = 0; step < 12; step += 1) {
+    const mid = (low + high) / 2;
+    heading.style.fontSize = `${mid}px`;
+    if (deckTitleFits(section, heading)) {
+      best = mid;
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  heading.style.fontSize = `${best}px`;
+}
+
+function deckTitleFits(section: HTMLElement, heading: HTMLElement) {
+  if (heading.scrollWidth > heading.clientWidth + 1) return false;
+  const bounds = section.getBoundingClientRect();
+  const style = getComputedStyle(section);
+  const padTop = Number.parseFloat(style.paddingTop) || 0;
+  const padRight = Number.parseFloat(style.paddingRight) || 0;
+  const padBottom = Number.parseFloat(style.paddingBottom) || 0;
+  const padLeft = Number.parseFloat(style.paddingLeft) || 0;
+  const left = bounds.left + section.clientLeft + padLeft;
+  const top = bounds.top + section.clientTop + padTop;
+  const right = left + section.clientWidth - padLeft - padRight;
+  const bottom = top + section.clientHeight - padTop - padBottom;
+  const text = heading.getBoundingClientRect();
+  return (
+    text.left >= left - 1 &&
+    text.right <= right + 1 &&
+    text.top >= top - 1 &&
+    text.bottom <= bottom + 1
+  );
+}
+
 function SectionBoard({
   apps,
   onOpen,
@@ -461,6 +507,7 @@ function SectionBoard({
   onOpen: (id: string) => void;
 }) {
   const viewport = useViewport();
+  const boardRef = useRef<HTMLDivElement>(null);
   const sectionCount = apps.length;
   const { columns, rows } = gridShape(
     sectionCount,
@@ -468,9 +515,35 @@ function SectionBoard({
     viewport.height,
   );
   const emptyCells = columns * rows - sectionCount;
+  const titleKey = apps.map((app) => `${app.id}:${app.title}`).join("|");
+
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const fit = () => {
+      board.querySelectorAll<HTMLElement>(".deck-section").forEach((section) => {
+        const heading = section.querySelector("h2");
+        if (heading) fitDeckTitle(section, heading);
+      });
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    board.querySelectorAll(".deck-section").forEach((section) => {
+      observer.observe(section);
+    });
+    let cancelled = false;
+    document.fonts?.ready.then(() => {
+      if (!cancelled) fit();
+    });
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [titleKey, columns, rows]);
 
   return (
     <div
+      ref={boardRef}
       className="section-board"
       data-testid="section-deck"
       style={{
