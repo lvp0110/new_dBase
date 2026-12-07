@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/montserrat/cyrillic-400.css";
+import "@fontsource/montserrat/cyrillic-400-italic.css";
 import "@fontsource/montserrat/latin-400.css";
 import "@fontsource/montserrat/cyrillic-500.css";
 import "@fontsource/montserrat/latin-500.css";

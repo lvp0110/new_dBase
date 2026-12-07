@@ -101,15 +101,7 @@ function AuthLayout({
   return (
     <main className="auth">
       <section className="auth-intro">
-        <h1 className="auth-title">
-          <span
-            className="portal-tip"
-            tabIndex={0}
-            data-hint="разрыв в пространстве-времени, искусственного или естественного происхождения, позволяющий информации мгновенно перемещаться между двумя точками пространства или времени"
-          >
-            Портал dBase
-          </span>
-        </h1>
+        <h1 className="auth-title">Портал dBase</h1>
         <p>{lead}</p>
       </section>
       <section className="card">

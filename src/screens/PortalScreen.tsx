@@ -100,7 +100,7 @@ function PortalHeader({
           alt="dataBase"
         />
         <div>
-          <p className="eyebrow">Портал приложений</p>
+          <p className="eyebrow">Портал</p>
           <p className="who">
             <img
               className="who-logo"
@@ -334,9 +334,6 @@ function useViewport() {
 
   return size;
 }
-
-const LOREM_50 =
-  "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat.";
 
 function gridShape(count: number, width: number, height: number) {
   if (count <= 1) return { columns: 1, rows: 1 };
@@ -574,7 +571,12 @@ function SectionBoard({
           data-testid="deck-note"
           style={{ gridColumn: `span ${emptyCells}` }}
         >
-          <p>{LOREM_50}</p>
+          <h2>Портал dBase</h2>
+          <p>
+            разрыв в пространстве-времени, искусственного или естественного
+            происхождения, позволяющий <em>нашей информации</em> мгновенно
+            перемещаться между двумя точками пространства или времени
+          </p>
         </div>
       ) : null}
     </div>
