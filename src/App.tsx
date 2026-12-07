@@ -41,6 +41,7 @@ export default function App() {
     <PortalScreen
       key={user.id}
       user={user}
+      onHome={() => setScreen("home")}
       onLogin={() => setAuthOpen(true)}
       onLogout={() => {
         setUser(GUEST_USER);

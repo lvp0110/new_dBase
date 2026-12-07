@@ -16,6 +16,7 @@ import {
 
 type PortalProps = {
   user: SessionUser;
+  onHome: () => void;
   onLogin: () => void;
   onLogout: () => void;
 };
@@ -79,12 +80,14 @@ function LogoutIcon() {
 function PortalHeader({
   user,
   addressesActive = false,
+  onHome,
   onOpenAddresses,
   onLogin,
   onLogout,
 }: {
   user: SessionUser;
   addressesActive?: boolean;
+  onHome: () => void;
   onOpenAddresses: () => void;
   onLogin: () => void;
   onLogout: () => void;
@@ -94,11 +97,19 @@ function PortalHeader({
   return (
     <header className="topbar">
       <div className="topbar-start">
-        <img
-          className="brand-logo"
-          src={`${import.meta.env.BASE_URL}logo_1234.png`}
-          alt="dataBase"
-        />
+        <button
+          type="button"
+          className="brand-logo-button"
+          onClick={onHome}
+          aria-label="На главную"
+          title="На главную"
+        >
+          <img
+            className="brand-logo"
+            src={`${import.meta.env.BASE_URL}logo_1234.png`}
+            alt="dataBase"
+          />
+        </button>
         <div>
           <p className="eyebrow">Портал</p>
           <p className="who">
@@ -165,7 +176,7 @@ function useCompactLayout() {
   return compact;
 }
 
-export function PortalScreen({ user, onLogin, onLogout }: PortalProps) {
+export function PortalScreen({ user, onHome, onLogin, onLogout }: PortalProps) {
   const [view, setView] = useState<"sections" | "apps" | "urls">("sections");
   const [, setRevision] = useState(0);
   const apps = appsVisibleTo(user.roleId);
@@ -223,6 +234,7 @@ export function PortalScreen({ user, onLogin, onLogout }: PortalProps) {
       <PortalHeader
         user={user}
         addressesActive={view === "urls"}
+        onHome={onHome}
         onOpenAddresses={openAddresses}
         onLogin={onLogin}
         onLogout={logout}

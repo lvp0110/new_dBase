@@ -55,7 +55,7 @@ p {
   align-items: center;
   gap: 56px;
   padding: 40px 24px;
-  background: url("/portal-background.jpg") center / cover no-repeat;
+  background: url("/portal-background-teal.jpg") center / cover no-repeat;
 }
 
 .auth-intro h1 {
@@ -89,9 +89,24 @@ p {
   appearance: none;
   --field-fill: linear-gradient(
     to right,
-    #faf1e4 0%,
-    rgba(250, 241, 228, 0) 100%
+    rgb(232 240 238 / 55%) 0%,
+    rgb(232 240 238 / 0%) 100%
   );
+  border: 0;
+  background-color: transparent;
+  background-image: var(--field-fill);
+  box-shadow: none;
+}
+
+.card input:focus,
+.card input:not(:placeholder-shown) {
+  --field-fill: linear-gradient(
+    to right,
+    rgb(246 251 250 / 78%) 0%,
+    rgb(246 251 250 / 8%) 100%
+  );
+  border: 0;
+  outline: none;
   background-color: transparent;
   background-image: var(--field-fill);
   box-shadow: none;
@@ -128,8 +143,17 @@ p {
   background-color: transparent;
   background-image: linear-gradient(
     to right,
-    #faf1e4 0%,
-    rgba(250, 241, 228, 0) 100%
+    rgb(232 240 238 / 55%) 0%,
+    rgb(232 240 238 / 0%) 100%
+  );
+  transition: background-image 0.18s ease;
+}
+
+.card .field:hover {
+  background-image: linear-gradient(
+    to right,
+    rgb(246 251 250 / 78%) 0%,
+    rgb(246 251 250 / 8%) 100%
   );
 }
 
@@ -140,7 +164,7 @@ p {
 .card input[type="email"]:not(:placeholder-shown),
 .card input[type="password"]:not(:placeholder-shown) {
   background-color: transparent;
-  background-image: none;
+  background-image: var(--field-fill);
 }
 
 .card input[type="email"],
@@ -289,7 +313,7 @@ button {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: url("/portal-background.jpg") center / cover no-repeat;
+  background: url("/portal-background-teal.jpg") center / cover no-repeat;
   opacity: 0.2;
 }
 
@@ -373,6 +397,14 @@ button {
   height: 52px;
   width: auto;
   flex: none;
+}
+
+.brand-logo-button {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .top-actions {
