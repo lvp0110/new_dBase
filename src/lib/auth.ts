@@ -1,4 +1,4 @@
-import { SEED_ROLES, isRoleId, type RoleId } from "../config/catalog.ts";
+import { isRoleId, type RoleId } from "../config/catalog.ts";
 
 /**
  * Same auth service as ag_co_worker / ap_pl_project.
@@ -15,7 +15,6 @@ export type SessionUser = {
   name: string;
   email: string;
   roleId: RoleId | null;
-  roleLabel: string;
 };
 
 type AuthFailure = { ok: false; message: string };
@@ -26,7 +25,6 @@ export const GUEST_USER: SessionUser = {
   name: "Гость",
   email: "",
   roleId: null,
-  roleLabel: "Пользователь",
 };
 
 const ROLE_BY_NAME: Record<string, RoleId> = {
@@ -75,15 +73,9 @@ function rawRole(record: Record<string, unknown>): string {
   return String(raw).toLowerCase().trim();
 }
 
-function mapRole(record: Record<string, unknown>): {
-  roleId: RoleId | null;
-  roleLabel: string;
-} {
+function mapRole(record: Record<string, unknown>): RoleId | null {
   const raw = rawRole(record);
-  const roleId = ROLE_BY_NAME[raw] ?? (isRoleId(raw) ? raw : null);
-  if (!roleId) return { roleId: null, roleLabel: raw || "Пользователь" };
-  const title = SEED_ROLES.find((role) => role.id === roleId)?.title ?? roleId;
-  return { roleId, roleLabel: title };
+  return ROLE_BY_NAME[raw] ?? (isRoleId(raw) ? raw : null);
 }
 
 function isBlocked(record: Record<string, unknown>): boolean {
@@ -104,13 +96,11 @@ function mapUser(payload: unknown): SessionUser | null {
     .join(" ");
   const id = String(record.user_id ?? record.id ?? email).trim();
   if (!id && !email) return null;
-  const role = mapRole(record);
   return {
     id: id || email,
     name: name || email || "Пользователь",
     email,
-    roleId: role.roleId,
-    roleLabel: role.roleLabel,
+    roleId: mapRole(record),
   };
 }
 
@@ -198,7 +188,7 @@ export async function loginAdmin(input: {
   return { ok: false, message: "Вход доступен только администратору." };
 }
 
-export async function fetchSession(): Promise<SessionUser | null> {
+async function fetchSession(): Promise<SessionUser | null> {
   try {
     let response = await fetch("/auth/session", {
       method: "GET",
@@ -219,7 +209,7 @@ export async function fetchSession(): Promise<SessionUser | null> {
   }
 }
 
-export async function loginUser(input: {
+async function loginUser(input: {
   email: string;
   password: string;
 }): Promise<LoginResult> {

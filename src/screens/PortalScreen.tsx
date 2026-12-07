@@ -269,7 +269,7 @@ export function PortalScreen({ user, onLogin, onLogout }: PortalProps) {
                       aria-label={app.title}
                       onClick={() => openApp(app.id)}
                     >
-                      <AppLogo id={app.id} logo={app.logo} />
+                      <AppLogo logo={app.logo} />
                       {compactIcons ? null : (
                         <span className="app-tip" aria-hidden="true">
                           {app.title}
@@ -443,7 +443,7 @@ function CompactIconBoard({
           aria-label={app.title}
           onClick={() => onOpen(app.id)}
         >
-          <AppLogo id={app.id} logo={app.logo} />
+          <AppLogo logo={app.logo} />
         </button>
       ))}
     </div>
@@ -452,12 +452,20 @@ function CompactIconBoard({
 
 const DECK_TITLE_MIN_PX = 12;
 
+type ContentBox = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
 function fitDeckTitle(section: HTMLElement, heading: HTMLElement) {
   if (section.clientWidth < 8 || section.clientHeight < 8) return;
   heading.style.fontSize = "";
   const max = Number.parseFloat(getComputedStyle(heading).fontSize);
   if (!Number.isFinite(max) || max <= DECK_TITLE_MIN_PX) return;
-  if (deckTitleFits(section, heading)) return;
+  const box = sectionContentBox(section);
+  if (deckTitleFits(heading, box)) return;
 
   let low = DECK_TITLE_MIN_PX;
   let high = max;
@@ -465,7 +473,7 @@ function fitDeckTitle(section: HTMLElement, heading: HTMLElement) {
   for (let step = 0; step < 12; step += 1) {
     const mid = (low + high) / 2;
     heading.style.fontSize = `${mid}px`;
-    if (deckTitleFits(section, heading)) {
+    if (deckTitleFits(heading, box)) {
       best = mid;
       low = mid;
     } else {
@@ -475,8 +483,7 @@ function fitDeckTitle(section: HTMLElement, heading: HTMLElement) {
   heading.style.fontSize = `${best}px`;
 }
 
-function deckTitleFits(section: HTMLElement, heading: HTMLElement) {
-  if (heading.scrollWidth > heading.clientWidth + 1) return false;
+function sectionContentBox(section: HTMLElement): ContentBox {
   const bounds = section.getBoundingClientRect();
   const style = getComputedStyle(section);
   const padTop = Number.parseFloat(style.paddingTop) || 0;
@@ -485,14 +492,22 @@ function deckTitleFits(section: HTMLElement, heading: HTMLElement) {
   const padLeft = Number.parseFloat(style.paddingLeft) || 0;
   const left = bounds.left + section.clientLeft + padLeft;
   const top = bounds.top + section.clientTop + padTop;
-  const right = left + section.clientWidth - padLeft - padRight;
-  const bottom = top + section.clientHeight - padTop - padBottom;
+  return {
+    left,
+    top,
+    right: left + section.clientWidth - padLeft - padRight,
+    bottom: top + section.clientHeight - padTop - padBottom,
+  };
+}
+
+function deckTitleFits(heading: HTMLElement, box: ContentBox) {
+  if (heading.scrollWidth > heading.clientWidth + 1) return false;
   const text = heading.getBoundingClientRect();
   return (
-    text.left >= left - 1 &&
-    text.right <= right + 1 &&
-    text.top >= top - 1 &&
-    text.bottom <= bottom + 1
+    text.left >= box.left - 1 &&
+    text.right <= box.right + 1 &&
+    text.top >= box.top - 1 &&
+    text.bottom <= box.bottom + 1
   );
 }
 
@@ -559,7 +574,7 @@ function SectionBoard({
         >
           <span className="deck-item">
             <span className="deck-logo">
-              <AppLogo id={app.id} logo={app.logo} />
+              <AppLogo logo={app.logo} />
             </span>
             <h2>{app.title}</h2>
           </span>

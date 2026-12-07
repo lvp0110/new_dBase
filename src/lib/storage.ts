@@ -1,21 +1,9 @@
 import { logoProjectPath, type LogoExtension } from "./logo.ts";
-import {
-  SEED_APPS,
-  SEED_ROLES,
-  seedAppIdsForRole,
-  type RoleId,
-} from "../config/catalog.ts";
+import { SEED_APPS, type RoleId } from "../config/catalog.ts";
 
 const STORAGE_KEY = "newdbase.v1";
 /** Bump to clear saved iframe overrides once. Later edits stay. */
 const CATALOG_URL_EPOCH = 2;
-
-type StoredRole = {
-  id: RoleId;
-  title: string;
-  summary: string;
-  appIds: string[];
-};
 
 export type AppAccessKey = "acoustic" | "hr" | "sales" | "others";
 
@@ -24,10 +12,8 @@ export type AppAccess = Record<AppAccessKey, boolean>;
 export type StoredApp = {
   id: string;
   title: string;
-  folder: string;
   url: string;
   defaultUrl: string;
-  urlKnown: boolean;
   /** Project path under public/, for example app-logos/sound-calc.svg. */
   logo?: string;
   /** Created from the admin address page. Kept across catalog syncs. */
@@ -38,7 +24,6 @@ export type StoredApp = {
 
 type Database = {
   version: 1;
-  roles: StoredRole[];
   apps: StoredApp[];
   catalogUrlEpoch?: number;
 };
@@ -57,19 +42,11 @@ if (typeof window !== "undefined") {
 function seedDatabase(): Database {
   return {
     version: 1,
-    roles: SEED_ROLES.map((role) => ({
-      id: role.id,
-      title: role.title,
-      summary: role.summary,
-      appIds: seedAppIdsForRole(role.id),
-    })),
     apps: SEED_APPS.map((app) => ({
       id: app.id,
       title: app.title,
-      folder: app.folder,
       url: app.url,
       defaultUrl: app.url,
-      urlKnown: app.urlKnown,
       logo: app.logo,
     })),
     catalogUrlEpoch: CATALOG_URL_EPOCH,
@@ -79,21 +56,16 @@ function seedDatabase(): Database {
 function isDatabase(value: unknown): value is Database {
   if (!value || typeof value !== "object") return false;
   const record = value as Database;
-  return (
-    record.version === 1 &&
-    Array.isArray(record.roles) &&
-    Array.isArray(record.apps)
-  );
-}
-
-function sameIds(left: string[], right: string[]): boolean {
-  return (
-    left.length === right.length && left.every((id, index) => id === right[index])
-  );
+  return record.version === 1 && Array.isArray(record.apps);
 }
 
 function syncCatalog(database: Database): boolean {
   let changed = false;
+  const storedDatabase = database as Database & { roles?: unknown };
+  if ("roles" in storedDatabase) {
+    delete storedDatabase.roles;
+    changed = true;
+  }
   const resetUrls = database.catalogUrlEpoch !== CATALOG_URL_EPOCH;
   const seedIds = new Set(SEED_APPS.map((app) => app.id));
   const seenAppIds = new Set<string>();
@@ -114,31 +86,23 @@ function syncCatalog(database: Database): boolean {
       database.apps.push({
         id: seed.id,
         title: seed.title,
-        folder: seed.folder,
         url: seed.url,
         defaultUrl: seed.url,
-        urlKnown: seed.urlKnown,
         logo: seed.logo,
       });
       changed = true;
       continue;
     }
     if (resetUrls) {
-      if (
-        stored.url !== seed.url ||
-        stored.defaultUrl !== seed.url ||
-        stored.urlKnown !== seed.urlKnown
-      ) {
+      if (stored.url !== seed.url || stored.defaultUrl !== seed.url) {
         stored.url = seed.url;
         stored.defaultUrl = seed.url;
-        stored.urlKnown = seed.urlKnown;
         changed = true;
       }
     } else {
       const untouched = stored.url === stored.defaultUrl;
-      if (stored.defaultUrl !== seed.url || stored.urlKnown !== seed.urlKnown) {
+      if (stored.defaultUrl !== seed.url) {
         stored.defaultUrl = seed.url;
-        stored.urlKnown = seed.urlKnown;
         if (untouched) stored.url = seed.url;
         changed = true;
       }
@@ -158,51 +122,6 @@ function syncCatalog(database: Database): boolean {
   if (database.catalogUrlEpoch !== CATALOG_URL_EPOCH) {
     database.catalogUrlEpoch = CATALOG_URL_EPOCH;
     changed = true;
-  }
-
-  for (const seedRole of SEED_ROLES) {
-    const seeded = seedAppIdsForRole(seedRole.id);
-    const appIds =
-      seedRole.id === "admin"
-        ? [
-            ...seeded,
-            ...database.apps.filter((app) => app.custom).map((app) => app.id),
-          ]
-        : seeded;
-    const role = database.roles.find((item) => item.id === seedRole.id);
-    if (!role) {
-      database.roles.push({
-        id: seedRole.id,
-        title: seedRole.title,
-        summary: seedRole.summary,
-        appIds,
-      });
-      changed = true;
-      continue;
-    }
-    if (role.title !== seedRole.title || role.summary !== seedRole.summary) {
-      role.title = seedRole.title;
-      role.summary = seedRole.summary;
-      changed = true;
-    }
-    if (!sameIds(role.appIds, appIds)) {
-      role.appIds = appIds;
-      changed = true;
-    }
-  }
-
-  for (const role of database.roles) {
-    if (SEED_ROLES.some((seed) => seed.id === role.id)) continue;
-    const seenRoleAppIds = new Set<string>();
-    const appIds = role.appIds.filter((id) => {
-      if (!seedIds.has(id) || seenRoleAppIds.has(id)) return false;
-      seenRoleAppIds.add(id);
-      return true;
-    });
-    if (!sameIds(role.appIds, appIds)) {
-      role.appIds = appIds;
-      changed = true;
-    }
   }
 
   return changed;
@@ -245,15 +164,18 @@ function allows(app: StoredApp, roleId: RoleId | null): boolean {
 }
 
 function stripLegacyAppFields(app: StoredApp): boolean {
-  const legacy = app as StoredApp & { summary?: unknown; note?: unknown };
+  const legacy = app as StoredApp & {
+    summary?: unknown;
+    note?: unknown;
+    folder?: unknown;
+    urlKnown?: unknown;
+  };
   let changed = false;
-  if ("summary" in legacy) {
-    delete legacy.summary;
-    changed = true;
-  }
-  if ("note" in legacy) {
-    delete legacy.note;
-    changed = true;
+  for (const key of ["summary", "note", "folder", "urlKnown"] as const) {
+    if (key in legacy) {
+      delete legacy[key];
+      changed = true;
+    }
   }
   return changed;
 }
@@ -285,14 +207,6 @@ function writeDatabase(database: Database): void {
 
 export function ensureDatabase(): void {
   readDatabase();
-}
-
-export function getRole(roleId: RoleId): StoredRole | undefined {
-  return readDatabase().roles.find((role) => role.id === roleId);
-}
-
-export function appsForRole(roleId: RoleId): StoredApp[] {
-  return appsVisibleTo(roleId);
 }
 
 /** Admin sees every app. Other portal roles use their checkbox.
@@ -354,7 +268,6 @@ export function updateApp(
   if (app.url !== url) {
     app.url = url;
     app.defaultUrl = url;
-    app.urlKnown = true;
     changed = true;
   }
   if (input.logo && app.logo !== input.logo) {
@@ -380,7 +293,6 @@ export async function saveAppInProject(
     title: app.title,
     url: app.url,
     defaultUrl: app.defaultUrl,
-    urlKnown: app.urlKnown,
     logo: app.logo,
   };
   const logo = input.logo ? logoProjectPath(appId, input.logo.extension) : undefined;
@@ -419,7 +331,6 @@ function restoreApp(
     title: string;
     url: string;
     defaultUrl: string;
-    urlKnown: boolean;
     logo?: string;
   },
 ): void {
@@ -429,7 +340,6 @@ function restoreApp(
   app.title = previous.title;
   app.url = previous.url;
   app.defaultUrl = previous.defaultUrl;
-  app.urlKnown = previous.urlKnown;
   if (previous.logo) app.logo = previous.logo;
   else delete app.logo;
   writeDatabase(database);
@@ -485,16 +395,12 @@ export function addApp(input: {
   const app: StoredApp = {
     id: crypto.randomUUID(),
     title,
-    folder: "",
     url,
     defaultUrl: url,
-    urlKnown: true,
     custom: true,
     access: { acoustic: false, hr: false, sales: false, others: false },
   };
   database.apps.push(app);
-  const admin = database.roles.find((role) => role.id === "admin");
-  if (admin && !admin.appIds.includes(app.id)) admin.appIds.push(app.id);
   writeDatabase(database);
   return { ok: true };
 }
@@ -528,8 +434,6 @@ function restoreRemovedApp(app: StoredApp): void {
   const database = readDatabase();
   if (database.apps.some((item) => item.id === app.id)) return;
   database.apps.push(app);
-  const admin = database.roles.find((role) => role.id === "admin");
-  if (admin && !admin.appIds.includes(app.id)) admin.appIds.push(app.id);
   writeDatabase(database);
 }
 
@@ -538,8 +442,5 @@ export function removeApp(appId: string): void {
   const app = database.apps.find((item) => item.id === appId);
   if (!app?.custom) return;
   database.apps = database.apps.filter((item) => item.id !== appId);
-  for (const role of database.roles) {
-    role.appIds = role.appIds.filter((id) => id !== appId);
-  }
   writeDatabase(database);
 }

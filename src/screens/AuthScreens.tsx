@@ -101,7 +101,7 @@ function AuthLayout({
   return (
     <main className="auth">
       <section className="auth-intro">
-        <h1 className="auth-title">Портал dBase</h1>
+        <h1>Портал dBase</h1>
         <p>{lead}</p>
       </section>
       <section className="card">

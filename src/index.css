@@ -459,7 +459,7 @@ button {
   opacity: 0.7;
 }
 
-.app-link svg:not(.brands-header__icon),
+.app-link svg,
 .app-link img {
   position: relative;
   z-index: 1;
@@ -468,25 +468,6 @@ button {
   flex: none;
   display: block;
   margin-left: 1px;
-}
-
-.brands-header__icon {
-  display: block;
-  width: 1.7em;
-  height: 1.7em;
-  flex: none;
-  color: #356873cc;
-}
-
-.app-link .brands-header__icon {
-  width: 44px;
-  height: 44px;
-  margin-left: 3px;
-}
-
-.compact-icon .brands-header__icon {
-  width: 72%;
-  height: 72%;
 }
 
 .app-link img {
@@ -945,7 +926,7 @@ button.deck-section:focus-visible {
   place-items: center;
 }
 
-.compact-icon svg:not(.brands-header__icon),
+.compact-icon svg,
 .compact-icon img {
   width: var(--icon-size);
   height: var(--icon-size);
