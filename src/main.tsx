@@ -9,8 +9,10 @@ import "@fontsource/montserrat/cyrillic-600.css";
 import "@fontsource/montserrat/latin-600.css";
 import App from "./App.tsx";
 import { ensureDatabase } from "./lib/storage.ts";
+import { applyTheme, getStoredTheme } from "./lib/theme.ts";
 import "./index.css";
 
+applyTheme(getStoredTheme());
 ensureDatabase();
 
 createRoot(document.getElementById("root")!).render(

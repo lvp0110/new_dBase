@@ -42,50 +42,52 @@ export function LoginScreen({ onLoggedIn, onCancel }: LoginProps) {
   }
 
   return (
-    <AuthLayout
-      title="Вход администратора"
-      lead="Портал открыт без входа. Авторизация нужна только администратору."
-    >
-      <form className="form" onSubmit={onSubmit} data-testid="login-form">
-        <label>
-          Почта
-          <span className="field">
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-          </span>
-        </label>
-        <label>
-          Пароль
-          <span className="field">
-            <input
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-          </span>
-        </label>
-        {error ? (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <button type="submit" className="primary" disabled={pending}>
-          {pending ? "Вход…" : "Войти"}
-        </button>
-        <button type="button" className="text-button" onClick={onCancel}>
-          Продолжить без входа
-        </button>
-      </form>
-    </AuthLayout>
+    <div data-theme="classic" className="admin-classic">
+      <AuthLayout
+        title="Вход администратора"
+        lead="Портал открыт без входа. Авторизация нужна только администратору."
+      >
+        <form className="form" onSubmit={onSubmit} data-testid="login-form">
+          <label>
+            Почта
+            <span className="field">
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+              />
+            </span>
+          </label>
+          <label>
+            Пароль
+            <span className="field">
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+            </span>
+          </label>
+          {error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <button type="submit" className="primary" disabled={pending}>
+            {pending ? "Вход…" : "Войти"}
+          </button>
+          <button type="button" className="text-button" onClick={onCancel}>
+            Продолжить без входа
+          </button>
+        </form>
+      </AuthLayout>
+    </div>
   );
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { logoutUser, type SessionUser } from "../lib/auth.ts";
 import { imageExtension, type LogoExtension } from "../lib/logo.ts";
 import { AppLogo, BackLogo } from "../components/AppLogo.tsx";
+import { ThemeToggle } from "../components/ThemeToggle.tsx";
 import {
   addApp,
   appsVisibleTo,
@@ -292,14 +293,17 @@ export function PortalScreen({ user, onHome, onLogin, onLogout }: PortalProps) {
                 ))}
               </ul>
             )}
+            <ThemeToggle />
           </aside>
         )}
         {view === "urls" && user.roleId === "admin" ? (
-          <UrlEditor
-            onChanged={() => {
-              setRevision((value) => value + 1);
-            }}
-          />
+          <div data-theme="classic" className="admin-classic">
+            <UrlEditor
+              onChanged={() => {
+                setRevision((value) => value + 1);
+              }}
+            />
+          </div>
         ) : null}
         {apps.map((app) =>
           openedIds.includes(app.id) ? (
