@@ -19,9 +19,9 @@ npm run dev
 
 Vite проксирует `/login` и `/auth` на `http://localhost:3005`. Другой адрес: `AUTH_PROXY_TARGET` или `UPSTREAM_TARGET`.
 
-Опубликованная версия: https://lvp0110.github.io/new_dBase/
-
-Сборка уходит на GitHub Pages при отправке в `main`. В настройках репозитория источник Pages должен быть **GitHub Actions**.
+Production-версия разворачивается контейнером на `prodfront`; внешний TLS и
+маршрутизацию выполняет `gateway-01`. Подробная инструкция находится в
+[`deploy/README.md`](deploy/README.md).
 
 ## Скрипты
 
@@ -29,3 +29,12 @@ Vite проксирует `/login` и `/auth` на `http://localhost:3005`. Др
 - `npm run build` — проверка типов и сборка
 - `npm run preview` — просмотр собранной версии
 - `npm run lint` — проверка oxlint
+
+## Production-команды
+
+```bash
+make deploy-bootstrap  # первый checkout и запуск
+make deploy-frontend   # обычное обновление
+make deploy-status     # container и публичный health-check
+make deploy-logs       # последние production-логи
+```

@@ -1,0 +1,12 @@
+.git
+.github
+.idea
+.vscode
+deploy
+node_modules
+dist
+*.log
+.env
+.env.*
+README.md
+Makefile
