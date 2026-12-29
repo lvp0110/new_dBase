@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "id": "sound-calc",
+      "title": "Калькулятор звукоизоляции",
+      "url": "https://partners.constrtodo.ru/calc",
+      "logo": "app-logos/sound-calc.svg",
+      "access": { "acoustic": true, "hr": false, "sales": false, "others": true }
+    },
+    {
+      "id": "acoustic-calc",
+      "title": "Акустический калькулятор",
+      "url": "https://acousticcalc.constrtodo.ru/",
+      "logo": "app-logos/acoustic-calc.svg",
+      "access": { "acoustic": true, "hr": false, "sales": false, "others": true }
+    },
+    {
+      "id": "vibro-compare",
+      "title": "Сравнение виброизоляции",
+      "url": "http://localhost:5174/vibro_compare",
+      "logo": "app-logos/vibro-compare.svg",
+      "access": { "acoustic": true, "hr": false, "sales": false, "others": true }
+    },
+    {
+      "id": "co-worker",
+      "title": "Документы",
+      "url": "https://doc.constrtodo.ru/",
+      "logo": "app-logos/co-worker.svg",
+      "access": { "acoustic": true, "hr": false, "sales": true, "others": true }
+    },
+    {
+      "id": "97375b1b-a6e7-4b46-bdca-16976024f53c",
+      "title": "что то еще",
+      "url": "https://www.acoustic.ru/ref_book/tech_list/",
+      "custom": true,
+      "access": { "acoustic": false, "hr": false, "sales": false, "others": false }
+    }
+  ]
+}

@@ -26,6 +26,7 @@ type Database = {
   version: 1;
   apps: StoredApp[];
   catalogUrlEpoch?: number;
+  remote?: boolean;
 };
 
 type AuthFailure = { ok: false; message: string };
@@ -187,7 +188,7 @@ function readDatabase(): Database {
     if (!raw) return persist(seedDatabase());
     const parsed: unknown = JSON.parse(raw);
     if (!isDatabase(parsed)) return persist(seedDatabase());
-    if (syncCatalog(parsed)) writeDatabase(parsed);
+    if (!parsed.remote && syncCatalog(parsed)) writeDatabase(parsed);
     memory = parsed;
     return parsed;
   } catch {
@@ -207,6 +208,65 @@ function writeDatabase(database: Database): void {
 
 export function ensureDatabase(): void {
   readDatabase();
+}
+
+function readCookie(name: string): string {
+  const prefix = `${name}=`;
+  for (const part of document.cookie ? document.cookie.split("; ") : []) {
+    if (part.startsWith(prefix)) return decodeURIComponent(part.slice(prefix.length));
+  }
+  return "";
+}
+
+function catalogHeaders(): HeadersInit {
+  const headers: Record<string, string> = {
+    accept: "application/json",
+    "content-type": "application/json",
+  };
+  const csrf = readCookie("csrf_token");
+  if (csrf) headers["X-CSRF-Token"] = csrf;
+  return headers;
+}
+
+function isRemoteCatalog(value: unknown): value is { version: 1; apps: StoredApp[] } {
+  if (!value || typeof value !== "object") return false;
+  const record = value as { version?: unknown; apps?: unknown };
+  return record.version === 1 && Array.isArray(record.apps);
+}
+
+function applyRemoteCatalog(apps: StoredApp[]): void {
+  const database: Database = {
+    version: 1,
+    remote: true,
+    catalogUrlEpoch: CATALOG_URL_EPOCH,
+    apps: apps.map((app) => ({
+      id: app.id,
+      title: app.title,
+      url: app.url,
+      defaultUrl: app.url,
+      logo: app.logo,
+      custom: app.custom,
+      access: app.access,
+    })),
+  };
+  for (const app of database.apps) ensureAccess(app);
+  writeDatabase(database);
+}
+
+export async function loadPortalCatalog(): Promise<void> {
+  ensureDatabase();
+  try {
+    const response = await fetch("/__portal/catalog", {
+      credentials: "include",
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return;
+    const body: unknown = await response.json();
+    if (!isRemoteCatalog(body)) return;
+    applyRemoteCatalog(body.apps);
+  } catch {
+    // Dev Vite has no shared catalog API; keep the local seed.
+  }
 }
 
 /** Admin sees every app. Other portal roles use their checkbox.
@@ -303,14 +363,18 @@ export async function saveAppInProject(
   });
   if (!saved.ok) return saved;
   try {
+    const current = readDatabase().apps.find((item) => item.id === appId) ?? app;
     const response = await fetch("/__portal/catalog", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      credentials: "include",
+      headers: catalogHeaders(),
       body: JSON.stringify({
         id: appId,
         title: input.title.trim(),
         url: input.url.trim(),
         logo: input.logo,
+        access: current.access,
+        custom: current.custom === true,
       }),
     });
     if (!response.ok) {
@@ -380,7 +444,7 @@ export function resetAppUrl(appId: string): void {
 export function addApp(input: {
   title: string;
   url: string;
-}): { ok: true } | AuthFailure {
+}): { ok: true; id: string } | AuthFailure {
   const title = input.title.trim();
   const url = input.url.trim();
   if (!title) return { ok: false, message: "Введите название." };
@@ -402,6 +466,47 @@ export function addApp(input: {
   };
   database.apps.push(app);
   writeDatabase(database);
+  return { ok: true, id: app.id };
+}
+
+export async function addAppInProject(input: {
+  title: string;
+  url: string;
+}): Promise<{ ok: true } | AuthFailure> {
+  const created = addApp(input);
+  if (!created.ok) return created;
+  const saved = await saveAppInProject(created.id, { title: input.title, url: input.url });
+  if (!saved.ok) {
+    removeApp(created.id);
+    return saved;
+  }
+  return { ok: true };
+}
+
+export async function persistAppAccess(
+  appId: string,
+  key: AppAccessKey,
+  enabled: boolean,
+): Promise<{ ok: true } | AuthFailure> {
+  const database = readDatabase();
+  const app = database.apps.find((item) => item.id === appId);
+  if (!app) return { ok: false, message: "Приложение не найдено." };
+  const previous = app.access ? { ...app.access } : undefined;
+  setAppAccess(appId, key, enabled);
+  const current = readDatabase().apps.find((item) => item.id === appId);
+  if (!current) return { ok: false, message: "Приложение не найдено." };
+  const saved = await saveAppInProject(appId, { title: current.title, url: current.url });
+  if (!saved.ok) {
+    if (previous) {
+      const latest = readDatabase();
+      const target = latest.apps.find((item) => item.id === appId);
+      if (target) {
+        target.access = previous;
+        writeDatabase(latest);
+      }
+    }
+    return saved;
+  }
   return { ok: true };
 }
 
@@ -416,7 +521,8 @@ export async function removeAppFromProject(
   try {
     const response = await fetch("/__portal/catalog", {
       method: "DELETE",
-      headers: { "content-type": "application/json" },
+      credentials: "include",
+      headers: catalogHeaders(),
       body: JSON.stringify({ id: appId }),
     });
     if (!response.ok) {

@@ -11,6 +11,12 @@ type SeedApp = {
   /** Project path under public/, for example app-logos/sound-calc.svg. */
   logo?: string;
   roles: Array<Exclude<RoleId, "admin">>;
+  access?: {
+    acoustic: boolean;
+    hr: boolean;
+    sales: boolean;
+    others: boolean;
+  };
 };
 
 export const SEED_APPS: SeedApp[] = [
@@ -51,13 +57,16 @@ export const SEED_APPS: SeedApp[] = [
     roles: ["acoustic", "sales"],
   },
   {
-    id: "97375b1b-a6e7-4b46-bdca-16976024f53c",
-    title: "что то еще",
+    id: "14fd711e-5392-4343-ac81-1adc71407b71",
+    title: "Прайс",
     folder: "",
-    url: "https://www.acoustic.ru/ref_book/tech_list/",
+    url: "https://lvp0110.github.io/ag_prirce/",
     urlKnown: true,
-    roles: [],
+    roles: ["acoustic","hr","sales"],
+  access: { acoustic: true, hr: true, sales: true, others: true },
   },
+
+
 ];
 
 export function isRoleId(value: string): value is RoleId {

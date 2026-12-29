@@ -4,12 +4,12 @@ import { imageExtension, type LogoExtension } from "../lib/logo.ts";
 import { AppLogo, BackLogo } from "../components/AppLogo.tsx";
 import { ThemeToggle } from "../components/ThemeToggle.tsx";
 import {
-  addApp,
+  addAppInProject,
   appsVisibleTo,
   listApps,
+  persistAppAccess,
   removeAppFromProject,
   resetAppUrl,
-  setAppAccess,
   saveAppInProject,
   type AppAccessKey,
   type StoredApp,
@@ -655,26 +655,26 @@ function UrlEditor({ onChanged }: { onChanged: () => void }) {
 
   function onCreate(event: FormEvent) {
     event.preventDefault();
-    const result = addApp({ title, url });
-    if (!result.ok) {
-      setCreateError(result.message);
-      return;
-    }
-    setTitle("");
-    setUrl("");
-    setCreateError("");
-    setCreateOpen(false);
-    refresh();
+    void addAppInProject({ title, url }).then((result) => {
+      if (!result.ok) {
+        setCreateError(result.message);
+        return;
+      }
+      setTitle("");
+      setUrl("");
+      setCreateError("");
+      setCreateOpen(false);
+      refresh();
+    });
   }
 
   return (
     <main className="urls">
       <h1>Адреса приложений</h1>
       <p className="hint">
-        Сохранение записывает название, адрес и логотип в{" "}
-        <code>src/config/catalog.ts</code> и <code>public/app-logos</code>.
-        Сброс возвращает название и адрес из каталога. Администратор видит все
-        пункты. Остальным доступ открывается галочками ниже.
+        Сохранение записывает название, адрес, логотип и доступ в общий каталог
+        портала. Сброс возвращает название и адрес из каталога. Администратор
+        видит все пункты. Остальным доступ открывается галочками ниже.
       </p>
       <div className="url-create">
         <div className="url-create-head">
@@ -805,12 +805,19 @@ function UrlEditor({ onChanged }: { onChanged: () => void }) {
                       type="checkbox"
                       checked={app.access?.[key] ?? false}
                       onChange={(event) => {
-                        setAppAccess(
+                        void persistAppAccess(
                           app.id,
                           key satisfies AppAccessKey,
                           event.target.checked,
-                        );
-                        refresh();
+                        ).then((result) => {
+                          if (!result.ok) {
+                            setErrors((current) => ({
+                              ...current,
+                              [app.id]: result.message,
+                            }));
+                          }
+                          refresh();
+                        });
                       }}
                     />
                     {label}

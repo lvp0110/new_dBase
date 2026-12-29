@@ -21,6 +21,7 @@ dist-ssr
 !deploy/.env.deploy.example
 
 deploy/.env.deploy
+data
 
 coverage
 

@@ -3,6 +3,13 @@ export type CatalogAppUpdate = {
   title: string;
   url: string;
   logo?: string;
+  roles?: Array<"acoustic" | "hr" | "sales">;
+  access?: {
+    acoustic: boolean;
+    hr: boolean;
+    sales: boolean;
+    others: boolean;
+  };
 };
 
 const ID_PATTERN = /^[A-Za-z0-9-]{1,80}$/;
@@ -34,6 +41,8 @@ export function upsertCatalogApp(source: string, input: CatalogAppUpdate): strin
   block = setStringField(block, "url", input.url);
   block = block.replace(/urlKnown:\s*(true|false)/, `urlKnown: ${known}`);
   if (input.logo) block = setLogoField(block, input.logo);
+  if (input.roles) block = setRolesField(block, input.roles);
+  if (input.access) block = setAccessField(block, input.access);
   return source.slice(0, open) + block + source.slice(close + 1);
 }
 
@@ -70,7 +79,7 @@ function insertCatalogApp(source: string, input: CatalogAppUpdate): string {
     folder: "",
     url: ${JSON.stringify(input.url)},
     urlKnown: ${known},${input.logo ? `\n    logo: ${JSON.stringify(input.logo)},` : ""}
-    roles: [],
+    roles: ${JSON.stringify(input.roles ?? [])},${input.access ? `\n    access: ${JSON.stringify(input.access)},` : ""}
   },`;
   const before = source.slice(0, close);
   const prefix = before.endsWith("\n") ? "" : "\n";
@@ -96,6 +105,23 @@ function setLogoField(block: string, logo: string): string {
     );
   }
   return block.replace(/\n([ \t]*)\}$/, `\n$1logo: ${literal},\n$1}`);
+}
+
+function setRolesField(block: string, roles: Array<"acoustic" | "hr" | "sales">): string {
+  const literal = JSON.stringify(roles);
+  if (/roles:\s*\[/.test(block)) return block.replace(/roles:\s*\[[^\]]*\]/, `roles: ${literal}`);
+  return block.replace(/\n([ \t]*)\}$/, `\n$1roles: ${literal},\n$1}`);
+}
+
+function setAccessField(
+  block: string,
+  access: { acoustic: boolean; hr: boolean; sales: boolean; others: boolean },
+): string {
+  const literal = `{ acoustic: ${access.acoustic}, hr: ${access.hr}, sales: ${access.sales}, others: ${access.others} }`;
+  if (/access:\s*\{/.test(block)) {
+    return block.replace(/access:\s*\{[^}]*\}/, `access: ${literal}`);
+  }
+  return block.replace(/\n([ \t]*)\}$/, `\n$1access: ${literal},\n$1}`);
 }
 
 function setStringField(
