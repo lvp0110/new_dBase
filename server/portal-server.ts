@@ -163,6 +163,15 @@ function isAdminPayload(payload: unknown): boolean {
   return normalized === "admin" || normalized === "administrator" || normalized === "администратор";
 }
 
+function rewriteAuthCookies(headers: http.IncomingHttpHeaders): http.IncomingHttpHeaders {
+  const cookies = headers["set-cookie"];
+  if (!cookies) return headers;
+  return {
+    ...headers,
+    "set-cookie": cookies.map((cookie) => cookie.replace(/;\s*Domain=[^;]*/gi, "")),
+  };
+}
+
 function proxyAuth(req: http.IncomingMessage, res: http.ServerResponse): void {
   const target = new URL(req.url || "/", authTarget);
   const client = target.protocol === "https:" ? https : http;
@@ -172,7 +181,7 @@ function proxyAuth(req: http.IncomingMessage, res: http.ServerResponse): void {
     target,
     { method: req.method, headers },
     (proxyRes) => {
-      res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+      res.writeHead(proxyRes.statusCode || 502, rewriteAuthCookies(proxyRes.headers));
       proxyRes.pipe(res);
     },
   );

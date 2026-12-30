@@ -66,6 +66,16 @@ function upstreamPath(requestUrl) {
   return `${base}${requestUrl.startsWith("/") ? requestUrl : `/${requestUrl}`}`;
 }
 
+function rewriteAuthCookies(headers) {
+  const cookies = headers["set-cookie"];
+  if (!cookies) return headers;
+  const next = { ...headers };
+  next["set-cookie"] = cookies.map((cookie) =>
+    cookie.replace(/;\s*Domain=[^;]*/gi, ""),
+  );
+  return next;
+}
+
 function proxyAuth(request, response) {
   const transport = authUpstream.protocol === "https:" ? https : http;
   const headers = {
@@ -75,6 +85,7 @@ function proxyAuth(request, response) {
     "x-forwarded-proto": request.headers["x-forwarded-proto"] || "http",
   };
   delete headers.connection;
+  delete headers.origin;
 
   const proxy = transport.request(
     {
@@ -87,7 +98,10 @@ function proxyAuth(request, response) {
       timeout: requestTimeout,
     },
     (upstreamResponse) => {
-      response.writeHead(upstreamResponse.statusCode || 502, upstreamResponse.headers);
+      response.writeHead(
+        upstreamResponse.statusCode || 502,
+        rewriteAuthCookies(upstreamResponse.headers),
+      );
       upstreamResponse.pipe(response);
     },
   );
